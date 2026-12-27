@@ -5,8 +5,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description"
-    content="9Meta - Quản lý đa tài khoản Zalo, Messenger, Fanpage, Telegram, WhatsApp trên Desktop với CRM, Campaign, AI và Analytics.">
-  <title>9Meta Control Center</title>
+    content="9Meta Custom - Quản lý đa tài khoản chat kết nối kho bộ nhớ AntigravityAssistant (fork từ 9Meta v1.9.0).">
+  <title>9Meta Custom Control Center</title>
   <style>
     :root {
       --sidebar: 72px;
@@ -822,6 +822,7 @@
     }
   </style>
   <link rel="stylesheet" href="mcp/panel.css">
+  <link rel="stylesheet" href="assistant/panel.css">
 </head>
 
 <body class="dark-mode">
@@ -850,11 +851,11 @@
 
   <div id="tools-overlay" aria-hidden="true">
     <div class="tools-scrim" data-tools-close="true"></div>
-    <div class="tools-panel" role="dialog" aria-label="Bảng công cụ 9Meta">
+    <div class="tools-panel" role="dialog" aria-label="Bảng công cụ 9Meta Custom">
       <div class="tools-head">
         <div>
-          <h3 class="tools-title">Bảng công cụ 9Meta</h3>
-          <p class="tools-subtitle">Tài khoản, chăm sóc khách hàng và AI</p>
+          <h3 class="tools-title">Bảng công cụ 9Meta Custom</h3>
+          <p class="tools-subtitle">Tài khoản, chăm sóc khách hàng, AI &amp; Bộ nhớ</p>
         </div>
         <button class="modal-btn cancel" id="tools-close">Đóng</button>
       </div>
@@ -907,6 +908,10 @@
         <button class="tool-tile" id="mcp-launch" data-tool-action="mcp">
           <span class="tool-tile-icon"><svg viewBox="0 0 24 24"><path d="M8 3v5m8-5v5M5 8h14v3a7 7 0 0 1-14 0zM12 18v3"/></svg></span>
           <strong>MCP &amp; Hermes</strong><span>Kết nối AI</span>
+        </button>
+        <button class="tool-tile" id="assistant-launch" data-tool-action="assistant">
+          <span class="tool-tile-icon"><svg viewBox="0 0 24 24"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg></span>
+          <strong>Bộ nhớ AI</strong><span>AntigravityAssistant</span>
         </button>
       </div>
       <div class="tools-mini-row" aria-label="Tiện ích nhanh">
@@ -1093,6 +1098,78 @@
     </div>
   </div>
 
+  <div id="assistant-overlay" class="overlay">
+    <section class="panel-box mid" role="dialog" aria-labelledby="aa-title">
+      <div class="panel-head">
+        <div>
+          <h3 class="panel-title" id="aa-title">Bộ nhớ AntigravityAssistant</h3>
+          <p id="aa-ctx" class="download-meta" style="margin:2px 0 0;"></p>
+        </div>
+        <button class="modal-btn cancel" data-close="assistant-overlay">Đóng</button>
+      </div>
+      <nav aria-label="Bộ nhớ AntigravityAssistant">
+        <button data-aa-tab="status" aria-pressed="true">Trạng thái</button>
+        <button data-aa-tab="search" aria-pressed="false">Tra cứu</button>
+        <button data-aa-tab="files" aria-pressed="false">Đọc tệp</button>
+        <button data-aa-tab="capture" aria-pressed="false">Ghi nhanh &amp; CRM</button>
+      </nav>
+      <div data-aa-page="status">
+        <div class="row">
+          <strong style="font-size:13px;">Kết nối kho bộ nhớ Markdown</strong>
+          <span id="aa-badge" class="aa-badge warn">Đang kiểm tra...</span>
+        </div>
+        <div class="aa-kv">
+          <div class="aa-stat"><small>Số tệp Markdown</small><strong id="aa-stat-files">0</strong></div>
+          <div class="aa-stat"><small>Công cụ tra cứu</small><strong id="aa-stat-cli">—</strong></div>
+          <div class="aa-stat"><small>Tệp lõi</small><strong id="aa-stat-core">—</strong></div>
+        </div>
+        <label class="download-meta">AssistantHome (kho đồng bộ Markdown)
+          <input id="aa-home-input" class="modal-input" placeholder="D:\GDrive\AntigravityAssistant">
+        </label>
+        <label class="download-meta">RuntimeDir (tự nhận %USERPROFILE%\.assistant-runtime)
+          <input id="aa-runtime-input" class="modal-input" placeholder="Để trống để tự nhận">
+        </label>
+        <div class="aa-row">
+          <button class="modal-btn save" id="aa-save-config">Lưu đường dẫn</button>
+          <button class="modal-btn cancel" id="aa-open-folder">Mở thư mục</button>
+          <button class="modal-btn cancel" id="aa-reindex">Cập nhật FTS5</button>
+        </div>
+      </div>
+      <div data-aa-page="search" hidden>
+        <div class="aa-row" style="margin-top:0;">
+          <input id="aa-search-input" class="modal-input" style="flex:1;margin:0;" placeholder="Tìm tiếng Việt không dấu (vd: ngan sach ads, tasks, golf)...">
+          <button class="modal-btn save" id="aa-search-btn">Tìm</button>
+        </div>
+        <div id="aa-search-results" class="aa-results"></div>
+      </div>
+      <div data-aa-page="files" hidden>
+        <div class="aa-row" style="margin-top:0;">
+          <select id="aa-file-select" class="modal-select" style="flex:1;margin:0;"></select>
+          <button class="modal-btn cancel" id="aa-file-reload">Tải lại</button>
+        </div>
+        <div id="aa-file-meta" class="download-meta" style="margin-top:6px;"></div>
+        <pre id="aa-file-content" class="aa-viewer"></pre>
+      </div>
+      <div data-aa-page="capture" hidden>
+        <label class="download-meta">Tiêu đề (khi tạo tệp bàn giao)
+          <input id="aa-handoff-title" class="modal-input" placeholder="Để trống sẽ lấy tên hội thoại đang mở">
+        </label>
+        <label class="download-meta">Nội dung việc cần nhớ / bàn giao
+          <textarea id="aa-note-text" class="modal-textarea" placeholder="Nhập việc cần theo dõi hoặc tóm tắt từ cuộc trò chuyện..."></textarea>
+        </label>
+        <label class="download-meta" style="display:flex;align-items:center;gap:6px;margin:6px 0;">
+          <input type="checkbox" id="aa-attach-chat" checked> Đính kèm ngữ cảnh profile / hội thoại đang mở
+        </label>
+        <div class="aa-row">
+          <button class="modal-btn save" id="aa-save-task">Thêm vào memory/tasks.md</button>
+          <button class="modal-btn cancel" id="aa-save-handoff">Tạo file handoff</button>
+          <button class="modal-btn cancel" id="aa-export-crm">Xuất tóm tắt CRM</button>
+        </div>
+      </div>
+      <div id="aa-info" class="aa-info" role="status"></div>
+    </section>
+  </div>
+
   <div id="mcp-overlay" class="overlay">
     <section class="panel-box mid" role="dialog" aria-labelledby="mcp-title">
       <div class="panel-head">
@@ -1275,7 +1352,7 @@
         <h3 class="panel-title">Cập nhật ứng dụng</h3><button class="modal-btn cancel"
           data-close="update-overlay">Đóng</button>
       </div>
-      <p id="update-status" class="download-meta">Sẵn sàng kiểm tra cập nhật.</p>
+      <p id="update-status" class="download-meta">Bản fork 9Meta Custom đã tắt auto-update từ server gốc (api.tiodev.io.vn).</p>
       <div class="progress"><span id="update-progress"></span></div>
       <div style="margin-top:16px;text-align:right;"><button class="modal-btn cancel" id="update-check">Kiểm
           tra</button><button class="modal-btn save" id="update-download" style="display:none;">Tải
@@ -1298,6 +1375,7 @@
 
   <script src="renderer.js"></script>
   <script src="mcp/panel.js"></script>
+  <script src="assistant/panel.js"></script>
 </body>
 
 </html>

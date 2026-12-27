@@ -21,15 +21,19 @@ const {
   clipboard,
 } = require('electron');
 const { autoUpdater } = require('electron-updater');
+const assistantStore = require('./assistant/store');
 const path = require('path');
 const fs = require('fs');
 const crypto = require('crypto');
 
 const ZALO_URL = 'https://chat.zalo.me';
-const APP_ID = 'com.zalo.desktop';
+const APP_NAME = '9Meta Custom';
+const APP_ID = 'com.trucdien.9meta.custom';
+const DISABLE_AUTO_UPDATE = true;
 const SIDEBAR_WIDTH = 72;
 const USER_AGENT = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36';
 
+app.setName(APP_NAME);
 const gotTheLock = app.requestSingleInstanceLock();
 if (!gotTheLock) app.quit();
 if (process.platform === 'win32') app.setAppUserModelId(APP_ID);
@@ -51,6 +55,8 @@ const DEFAULT_SETTINGS = {
   lockPasswordHash: '',
   lockSalt: '',
   quickReplies: [],
+  assistantHome: '',
+  assistantRuntimeDir: '',
 };
 
 function loadSettings() {
@@ -210,7 +216,7 @@ function createTray() {
   try { trayIcon = nativeImage.createFromPath(iconPath).resize({ width: 16, height: 16 }); } catch { trayIcon = nativeImage.createEmpty(); }
   tray = new Tray(trayIcon);
   updateTrayMenu();
-  tray.setToolTip('9Meta');
+  tray.setToolTip(APP_NAME);
   tray.on('click', () => {
     if (!mainWindow) return;
     if (mainWindow.isVisible() && mainWindow.isFocused()) mainWindow.hide();
@@ -222,7 +228,7 @@ function createTray() {
 function updateTrayMenu() {
   if (!tray) return;
   const contextMenu = Menu.buildFromTemplate([
-    { label: '💬 Mở 9Meta', click: () => { mainWindow.show(); mainWindow.focus(); } },
+    { label: '💬 Mở 9Meta Custom', click: () => { mainWindow.show(); mainWindow.focus(); } },
     { label: '🔒 Khóa ứng dụng', click: lockApp },
     { type: 'separator' },
     { label: '🔄 Tải lại trang', click: () => activeProfileId && browserViews[activeProfileId]?.webContents.reload() },
@@ -255,6 +261,14 @@ function toggleBlockTyping(enable) { settings.blockTyping = enable; saveSettings
 function toggleZadarkShield(enable) { settings.zadarkShield = enable; saveSettings(settings); broadcastBlockSettings(); updateTrayMenu(); }
 
 function setupAutoUpdater() {
+  if (DISABLE_AUTO_UPDATE) {
+    setUpdateState({
+      status: 'idle',
+      progress: 0,
+      message: 'Bản fork 9Meta Custom đã tắt auto-update từ server gốc (api.tiodev.io.vn).',
+    });
+    return;
+  }
   autoUpdater.autoDownload = false;
   autoUpdater.logger = require('electron').app.isPackaged ? null : console;
   autoUpdater.on('checking-for-update', () => {
@@ -327,7 +341,24 @@ function setupAutoUpdater() {
   setTimeout(() => autoUpdater.checkForUpdates().catch(() => { }), 5000);
 }
 let isManualUpdateCheck = false;
-function checkForUpdates(manual = false) { isManualUpdateCheck = manual; autoUpdater.checkForUpdates().catch(err => setUpdateState({ status: 'error', message: (err.message || err.toString()).split('\n')[0] })); }
+function checkForUpdates(manual = false) {
+  if (DISABLE_AUTO_UPDATE) {
+    const msg = 'Bản fork 9Meta Custom đã tắt auto-update từ server gốc (api.tiodev.io.vn).';
+    setUpdateState({ status: 'idle', progress: 0, message: msg });
+    if (manual && mainWindow) {
+      dialog.showMessageBox(mainWindow, {
+        type: 'info',
+        title: APP_NAME,
+        message: 'Auto-update đang tắt',
+        detail: `${msg}\nPhiên bản hiện tại: v${app.getVersion()}`,
+        buttons: ['OK'],
+      });
+    }
+    return;
+  }
+  isManualUpdateCheck = manual;
+  autoUpdater.checkForUpdates().catch(err => setUpdateState({ status: 'error', message: (err.message || err.toString()).split('\n')[0] }));
+}
 function toggleAutoLaunch(enable) { settings.autoLaunch = enable; saveSettings(settings); app.setLoginItemSettings({ openAtLogin: enable, path: app.getPath('exe') }); }
 
 function updateBrowserViewBounds() {
@@ -449,7 +480,7 @@ function createWindow() {
   const { windowBounds } = settings;
   mainWindow = new BrowserWindow({
     width: windowBounds.width || 1200, height: windowBounds.height || 800, x: windowBounds.x, y: windowBounds.y,
-    minWidth: 400, minHeight: 300, title: '9Meta', icon: path.join(__dirname, 'icon.png'),
+    minWidth: 400, minHeight: 300, title: APP_NAME, icon: path.join(__dirname, 'icon.png'),
     backgroundColor: settings.isDarkMode ? '#242526' : '#ffffff', show: !settings.startMinimized, autoHideMenuBar: true, titleBarOverlay: false,
     webPreferences: { nodeIntegration: true, contextIsolation: false, spellcheck: false },
   });
@@ -1022,9 +1053,53 @@ function createWindow() {
     } catch (err) { return { ok: false, message: err.message || String(err) }; }
   });
   ipcMain.on('renderer-ready', () => sendToRenderer('lock-state', { locked: appLocked, hasPassword: !!settings.lockPasswordHash, zadarkShield: settings.zadarkShield }));
+  ipcMain.handle('assistant-memory', async (event, action, payload = {}) => {
+    const override = {
+      assistantHome: settings.assistantHome || '',
+      runtimeDir: settings.assistantRuntimeDir || '',
+    };
+    try {
+      switch (action) {
+        case 'status': return assistantStore.getStatus(override);
+        case 'save-config':
+          settings.assistantHome = String(payload.assistantHome || '').trim();
+          settings.assistantRuntimeDir = String(payload.runtimeDir || '').trim();
+          saveSettings(settings);
+          return assistantStore.getStatus({
+            assistantHome: settings.assistantHome,
+            runtimeDir: settings.assistantRuntimeDir,
+          });
+        case 'list-files': return assistantStore.listMemoryFiles(override);
+        case 'read-file': return assistantStore.readMemoryFile(override, payload.relPath);
+        case 'search': return await assistantStore.searchMemory(override, payload.query, payload.limit);
+        case 'add-task': return assistantStore.appendQuickTaskNote(override, payload);
+        case 'add-handoff': return assistantStore.saveChatHandoff(override, payload);
+        case 'export-crm': return assistantStore.exportCrmSummary(override, payload);
+        case 'reindex': return await assistantStore.reindexFts(override);
+        case 'open-folder': {
+          const paths = assistantStore.resolveAssistantPaths(override);
+          if (!paths.assistantHome || !fs.existsSync(paths.assistantHome)) {
+            return { error: 'Thư mục kho bộ nhớ không tồn tại.' };
+          }
+          await shell.openPath(paths.assistantHome);
+          return { ok: true };
+        }
+        default: return { error: 'Hành động không hợp lệ.' };
+      }
+    } catch (err) {
+      return { error: err?.message || String(err) };
+    }
+  });
   ipcMain.on('check-for-updates', () => checkForUpdates(true));
-  ipcMain.on('download-update', () => autoUpdater.downloadUpdate().catch(err => setUpdateState({ status: 'error', message: (err.message || err.toString()).split('\n')[0] })));
-  ipcMain.on('install-update', () => { isQuitting = true; autoUpdater.quitAndInstall(); });
+  ipcMain.on('download-update', () => {
+    if (DISABLE_AUTO_UPDATE) return checkForUpdates(true);
+    autoUpdater.downloadUpdate().catch(err => setUpdateState({ status: 'error', message: (err.message || err.toString()).split('\n')[0] }));
+  });
+  ipcMain.on('install-update', () => {
+    if (DISABLE_AUTO_UPDATE) return;
+    isQuitting = true;
+    autoUpdater.quitAndInstall();
+  });
   ipcMain.on('get-update-state', () => sendToRenderer('update-state', updateState));
   ipcMain.on('get-downloads', () => sendToRenderer('downloads-list', downloads));
   ipcMain.on('open-download', (event, id) => { const d = downloads.find(x => x.id === id); if (d?.savePath) shell.openPath(d.savePath); });
@@ -1057,7 +1132,7 @@ function updateBadge(count) {
     if (count > 0) { try { mainWindow.setOverlayIcon(createBadgeIcon(count), `${count} tin nhắn chưa đọc`); } catch { mainWindow.setOverlayIcon(null, ''); } }
     else mainWindow.setOverlayIcon(null, '');
   }
-  if (tray) tray.setToolTip(count > 0 ? `9Meta — ${count} tin nhắn chưa đọc` : '9Meta');
+  if (tray) tray.setToolTip(count > 0 ? `${APP_NAME} — ${count} tin nhắn chưa đọc` : APP_NAME);
 }
 function registerGlobalShortcuts() {
   const hotkey = settings.globalHotkey || 'Ctrl+Shift+M';

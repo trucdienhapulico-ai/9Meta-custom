@@ -160,6 +160,17 @@ const TOOL_ACTION_HANDLERS = {
     openOverlay('mcp-overlay');
     mcpPanel.open(getCurrentWorkspaceName(), profiles, activeProfileId);
   },
+  assistant: () => {
+    openOverlay('assistant-overlay');
+    const activeProfile = profiles.find(p => p.id === activeProfileId) || null;
+    assistantPanel.open({
+      workspaceName: getCurrentWorkspaceName(),
+      profiles,
+      activeProfile,
+      chatSnapshot: currentChatSnapshot,
+      contacts: workspaceData.crmContacts || [],
+    });
+  },
   ai: () => { fillAISettings(); openOverlay('ai-overlay'); },
   'quick-replies': () => { renderQuickReplies(); openOverlay('quick-replies-overlay'); },
   update: () => { openOverlay('update-overlay'); ipcRenderer.send('check-for-updates'); ipcRenderer.send('get-update-state'); },
