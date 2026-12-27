@@ -1,0 +1,665 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
+<meta name="theme-color" content="#0068ff" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="mobile-web-app-capable" content="yes" />
+<link rel="manifest" href="/manifest.json" />
+<title>Antigravity Chat Hub — Web Viewer</title>
+<style>
+  :root {
+    --bg: #eef2f7;
+    --surface: #ffffff;
+    --surface-2: #f8fafc;
+    --border: #e2e8f0;
+    --text: #0f172a;
+    --muted: #64748b;
+    --primary: #0068ff;
+    --primary-soft: #e8f1ff;
+    --ok: #15803d;
+    --ok-bg: #dcfce7;
+    --warn: #b45309;
+    --warn-bg: #fef3c7;
+    --err: #b91c1c;
+    --err-bg: #fee2e2;
+    --bnav-h: 58px;
+    --safe-top: env(safe-area-inset-top, 0px);
+    --safe-bottom: env(safe-area-inset-bottom, 0px);
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body {
+    margin: 0; padding: 0; height: 100%;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
+    background: var(--bg); color: var(--text); font-size: 14px; line-height: 1.45;
+  }
+
+  /* Login screen */
+  .login-screen {
+    min-height: 100dvh; display: flex; align-items: center; justify-content: center;
+    padding: 20px; background: linear-gradient(155deg, #0b1220 0%, #172554 55%, #0068ff 100%);
+  }
+  .login-card {
+    width: 100%; max-width: 360px; background: rgba(255,255,255,0.98); border-radius: 18px;
+    padding: 26px 22px; box-shadow: 0 24px 60px rgba(0,0,0,0.35); text-align: center;
+  }
+  .login-logo {
+    width: 56px; height: 56px; border-radius: 16px; margin: 0 auto 12px;
+    background: linear-gradient(135deg, #0068ff, #0ea5e9); color: #fff;
+    font-weight: 800; font-size: 18px; display: grid; place-items: center;
+  }
+  .login-card h1 { margin: 0 0 4px; font-size: 19px; }
+  .login-card p { margin: 0 0 18px; color: var(--muted); font-size: 13px; }
+  .login-input {
+    width: 100%; border: 1.5px solid #cbd5e1; border-radius: 12px; padding: 12px 14px;
+    font-size: 18px; text-align: center; letter-spacing: 0.16em; outline: none; margin-bottom: 12px;
+  }
+  .login-input:focus { border-color: var(--primary); }
+  .login-err { color: var(--err); font-size: 12.5px; margin-top: 8px; min-height: 18px; }
+
+  /* App shell */
+  .app { display: none; height: 100dvh; overflow: hidden; }
+  .app.open { display: flex; }
+  .sidebar {
+    width: 220px; background: var(--surface); border-right: 1px solid var(--border);
+    padding: 14px 10px; display: flex; flex-direction: column; flex-shrink: 0;
+  }
+  .sb-brand { display: flex; align-items: center; gap: 10px; padding: 4px 8px 14px; border-bottom: 1px solid var(--border); margin-bottom: 10px; }
+  .sb-logo {
+    width: 34px; height: 34px; border-radius: 10px; background: linear-gradient(135deg, #0068ff, #0ea5e9);
+    color: #fff; font-weight: 800; font-size: 12px; display: grid; place-items: center; flex-shrink: 0;
+  }
+  .nav-btn {
+    border: 0; background: transparent; color: #334155; padding: 10px 10px; border-radius: 10px;
+    font-size: 14px; font-weight: 500; cursor: pointer; display: flex; align-items: center; gap: 9px;
+    width: 100%; text-align: left; margin-bottom: 2px;
+  }
+  .nav-btn.active { background: var(--primary-soft); color: var(--primary); font-weight: 600; }
+  .nav-btn svg { width: 19px; height: 19px; flex-shrink: 0; }
+
+  .main { flex: 1; min-width: 0; display: flex; flex-direction: column; overflow: hidden; }
+  .topbar {
+    background: var(--primary); color: #fff;
+    padding: calc(11px + var(--safe-top)) 14px 11px;
+    display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-shrink: 0;
+  }
+  .topbar h2 { margin: 0; font-size: 16px; font-weight: 700; }
+  .topbar small { display: block; font-size: 11px; opacity: .88; }
+  .content { flex: 1; overflow-y: auto; -webkit-overflow-scrolling: touch; padding: 14px 14px 28px; }
+  .view { display: none; max-width: 980px; margin: 0 auto; }
+  .view.active { display: block; }
+
+  .card {
+    background: var(--surface); border: 1px solid var(--border); border-radius: 14px;
+    padding: 14px; margin-bottom: 12px; box-shadow: 0 1px 3px rgba(15,23,42,0.04);
+  }
+  .card h3 { margin: 0 0 10px; font-size: 14.5px; display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+  .grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .grid-4 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+  .stat { background: var(--surface-2); border: 1px solid var(--border); border-radius: 11px; padding: 11px; }
+  .stat small { color: var(--muted); font-size: 11.5px; display: block; }
+  .stat strong { font-size: 20px; display: block; margin-top: 2px; }
+
+  .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .btn {
+    border: 1px solid var(--border); background: var(--surface); color: var(--text);
+    padding: 8px 13px; border-radius: 9px; font-size: 13px; font-weight: 600;
+    cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+    text-decoration: none;
+  }
+  .btn.primary { background: var(--primary); color: #fff; border-color: var(--primary); }
+  .btn.danger { background: var(--err-bg); color: var(--err); border-color: #fecaca; }
+  .btn.sm { padding: 5px 10px; font-size: 12px; }
+  .btn.full { width: 100%; padding: 11px; font-size: 14px; }
+  input[type="text"], input[type="tel"], input[type="password"], select, textarea {
+    width: 100%; border: 1px solid var(--border); border-radius: 9px; padding: 9px 11px;
+    font-size: 14px; background: var(--surface); color: var(--text); outline: none; font-family: inherit;
+  }
+  input:focus, select:focus, textarea:focus { border-color: var(--primary); }
+  textarea { min-height: 78px; resize: vertical; }
+  label.fld { display: block; font-size: 12px; font-weight: 600; color: #334155; margin: 8px 0 3px; }
+
+  .pill { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 11.5px; font-weight: 600; background: #e2e8f0; color: #334155; }
+  .pill.ok { background: var(--ok-bg); color: var(--ok); }
+  .pill.warn { background: var(--warn-bg); color: var(--warn); }
+  .pill.err { background: var(--err-bg); color: var(--err); }
+  .pill.blue { background: var(--primary-soft); color: var(--primary); }
+
+  .chips { display: flex; gap: 6px; overflow-x: auto; padding: 8px 0 2px; scrollbar-width: none; }
+  .chips::-webkit-scrollbar { display: none; }
+  .chip {
+    border: 1px solid var(--border); background: var(--surface-2); color: #475569;
+    padding: 4px 11px; border-radius: 999px; font-size: 12.5px; cursor: pointer; white-space: nowrap; flex-shrink: 0;
+  }
+  .chip.active { background: var(--primary-soft); color: var(--primary); border-color: #93c5fd; font-weight: 600; }
+
+  .list-item {
+    display: flex; align-items: center; gap: 10px; padding: 10px 4px; border-bottom: 1px solid #f1f5f9;
+  }
+  .list-item:last-child { border-bottom: 0; }
+  .ava {
+    width: 38px; height: 38px; border-radius: 50%; background: var(--primary); color: #fff;
+    font-weight: 700; font-size: 13px; display: grid; place-items: center; flex-shrink: 0; overflow: hidden;
+  }
+  .ava img { width: 100%; height: 100%; object-fit: cover; }
+  .li-mid { flex: 1; min-width: 0; }
+  .li-title { font-weight: 600; font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .li-sub { font-size: 12px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .hit-btn {
+    width: 100%; text-align: left; border: 1px solid var(--border); background: var(--surface-2);
+    border-radius: 10px; padding: 9px 11px; cursor: pointer; margin-bottom: 7px; color: inherit;
+  }
+  .hit-btn strong { display: block; font-size: 13.5px; }
+  .hit-btn small { font-family: ui-monospace, Consolas, monospace; font-size: 11px; color: var(--muted); }
+  .hit-btn p { margin: 4px 0 0; font-size: 12.5px; color: #334155; }
+  pre.viewer {
+    background: #0f172a; color: #e2e8f0; border-radius: 10px; padding: 12px; font-size: 12px;
+    max-height: 360px; overflow: auto; white-space: pre-wrap; word-break: break-word; margin: 8px 0 0;
+  }
+  .muted { color: var(--muted); }
+  .empty { text-align: center; color: var(--muted); padding: 20px 10px; font-size: 13px; }
+
+  /* Modal sheet for CRM add/edit */
+  .modal-bg {
+    position: fixed; inset: 0; z-index: 60; background: rgba(15,23,42,0.55);
+    display: none; align-items: flex-end; justify-content: center; padding: 12px;
+  }
+  .modal-bg.open { display: flex; }
+  .modal {
+    width: 100%; max-width: 460px; background: var(--surface); border-radius: 16px;
+    padding: 16px; max-height: 88dvh; overflow-y: auto;
+  }
+
+  .bottom-nav {
+    display: none; position: fixed; left: 0; right: 0; bottom: 0; z-index: 30;
+    height: calc(var(--bnav-h) + var(--safe-bottom)); padding-bottom: var(--safe-bottom);
+    background: var(--surface); border-top: 1px solid var(--border);
+    justify-content: space-around; align-items: center;
+  }
+  .bnav-btn {
+    flex: 1; border: 0; background: transparent; color: var(--muted); font-size: 11px; font-weight: 600;
+    padding: 6px 2px; display: flex; flex-direction: column; align-items: center; gap: 2px; cursor: pointer;
+  }
+  .bnav-btn svg { width: 21px; height: 21px; }
+  .bnav-btn.active { color: var(--primary); }
+
+  .toast {
+    position: fixed; left: 50%; transform: translateX(-50%);
+    bottom: calc(var(--bnav-h) + var(--safe-bottom) + 14px); z-index: 80;
+    background: rgba(15,23,42,0.92); color: #fff; padding: 9px 16px; border-radius: 999px;
+    font-size: 13px; display: none; max-width: 90vw; text-align: center;
+  }
+  .toast.show { display: block; }
+
+  @media (max-width: 899px) {
+    .sidebar { display: none; }
+    .bottom-nav { display: flex; }
+    .content { padding-bottom: calc(var(--bnav-h) + var(--safe-bottom) + 20px); }
+    .grid-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .grid-2 { grid-template-columns: minmax(0, 1fr); }
+    .modal-bg { align-items: flex-end; }
+  }
+</style>
+</head>
+<body>
+
+<div id="login-screen" class="login-screen">
+  <div class="login-card">
+    <div class="login-logo">ACH</div>
+    <h1>Antigravity Chat Hub</h1>
+    <p>Nhập mã PIN 6 số (hoặc Access Token) để xem qua Tailscale</p>
+    <input id="login-pin" class="login-input" type="password" inputmode="numeric" placeholder="••••••" autocomplete="current-password" onkeydown="if(event.key==='Enter') doLogin()" />
+    <button class="btn primary full" onclick="doLogin()">Mở khóa</button>
+    <div id="login-err" class="login-err"></div>
+  </div>
+</div>
+
+<div id="app" class="app">
+  <aside class="sidebar">
+    <div class="sb-brand">
+      <div class="sb-logo">ACH</div>
+      <div>
+        <strong style="font-size:13.5px;display:block;line-height:1.2">Antigravity Chat Hub</strong>
+        <small style="color:var(--muted);font-size:11px">Web Viewer (Tailscale)</small>
+      </div>
+    </div>
+    <button class="nav-btn active" data-tab="overview" onclick="switchTab('overview')">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>
+      <span>Tổng quan</span>
+    </button>
+    <button class="nav-btn" data-tab="crm" onclick="switchTab('crm')">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/></svg>
+      <span>CRM</span>
+    </button>
+    <button class="nav-btn" data-tab="templates" onclick="switchTab('templates')">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+      <span>Tin mẫu</span>
+    </button>
+    <button class="nav-btn" data-tab="memory" onclick="switchTab('memory')">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
+      <span>Bộ nhớ AI</span>
+    </button>
+    <button class="nav-btn" data-tab="account" onclick="switchTab('account')">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+      <span>Tài khoản</span>
+    </button>
+  </aside>
+
+  <div class="main">
+    <header class="topbar">
+      <div>
+        <h2>Antigravity Chat Hub</h2>
+        <small id="hdr-ws">Đang tải workspace...</small>
+      </div>
+      <div class="row">
+        <a id="hdr-zca-link" class="btn sm" style="background:rgba(255,255,255,0.18);border:0;color:#fff" href="https://windows11pro.tail030e1.ts.net:8788/" target="_blank" rel="noopener">Tin Zalo ↗</a>
+        <button class="btn sm" style="background:rgba(255,255,255,0.18);border:0;color:#fff" onclick="refreshAll()">Làm mới</button>
+      </div>
+    </header>
+
+    <main class="content">
+      <!-- OVERVIEW -->
+      <section id="view-overview" class="view active">
+        <div class="card" style="padding:12px">
+          <div class="grid-4">
+            <div class="stat"><small>Profiles</small><strong id="st-profiles">0</strong></div>
+            <div class="stat"><small>CRM Contacts</small><strong id="st-contacts">0</strong></div>
+            <div class="stat"><small>Tin mẫu</small><strong id="st-replies">0</strong></div>
+            <div class="stat"><small>Chiến dịch</small><strong id="st-campaigns">0</strong></div>
+          </div>
+        </div>
+        <div class="card">
+          <h3><span>Các tài khoản (Profiles)</span><span id="ws-badge" class="pill blue"></span></h3>
+          <div id="profiles-list"><div class="empty">Đang tải...</div></div>
+        </div>
+        <div class="card">
+          <h3><span>Hội thoại gần đây</span></h3>
+          <div id="recent-chats"><div class="empty">Chưa có dữ liệu.</div></div>
+        </div>
+      </section>
+
+      <!-- CRM -->
+      <section id="view-crm" class="view">
+        <div class="card">
+          <h3><span>CRM Contacts (<span id="crm-count">0</span>)</span><button class="btn sm primary" onclick="openCrmModal(null)">+ Thêm khách</button></h3>
+          <input id="crm-search" type="text" placeholder="Tìm tên, SĐT, tag, ghi chú..." oninput="debouncedLoadCrm()" />
+          <div class="chips" id="crm-chips">
+            <button class="chip active" data-s="all" onclick="setCrmStatus('all', this)">Tất cả</button>
+            <button class="chip" data-s="new" onclick="setCrmStatus('new', this)">Mới</button>
+            <button class="chip" data-s="hot" onclick="setCrmStatus('hot', this)">Nóng</button>
+            <button class="chip" data-s="pending" onclick="setCrmStatus('pending', this)">Đang chăm</button>
+            <button class="chip" data-s="done" onclick="setCrmStatus('done', this)">Hoàn tất</button>
+          </div>
+        </div>
+        <div class="card">
+          <div id="crm-list"><div class="empty">Đang tải CRM...</div></div>
+        </div>
+      </section>
+
+      <!-- TEMPLATES & CAMPAIGNS -->
+      <section id="view-templates" class="view">
+        <div class="card">
+          <h3><span>Tin nhắn mẫu (chạm để copy)</span></h3>
+          <div id="replies-list"><div class="empty">Chưa có tin mẫu.</div></div>
+        </div>
+        <div class="card">
+          <h3><span>Báo cáo chiến dịch (chỉ đọc)</span></h3>
+          <div id="campaigns-list"><div class="empty">Chưa có chiến dịch.</div></div>
+        </div>
+      </section>
+
+      <!-- ASSISTANT MEMORY -->
+      <section id="view-memory" class="view">
+        <div class="card">
+          <h3><span>Ghi nhanh vào <code>memory/tasks.md</code></span><button class="btn sm" onclick="exportCrmToMemory()">Xuất CRM → Memory</button></h3>
+          <textarea id="aa-task-input" placeholder="Nhập việc cần nhớ hoặc ghi chú từ điện thoại..."></textarea>
+          <div class="row" style="margin-top:8px">
+            <button class="btn primary sm" onclick="addTaskNote()">Lưu vào tasks.md</button>
+            <button class="btn sm" onclick="addHandoffNote()">Tạo handoff mới</button>
+          </div>
+        </div>
+        <div class="card">
+          <h3><span>Tra cứu Bộ nhớ AI</span><span id="aa-badge" class="pill warn">—</span></h3>
+          <div class="row">
+            <input id="aa-search-input" type="text" style="flex:1" placeholder="Tìm tiếng Việt không dấu..." onkeydown="if(event.key==='Enter') searchAssistant()" />
+            <button class="btn primary sm" onclick="searchAssistant()">Tìm</button>
+          </div>
+          <div id="aa-search-results" style="margin-top:10px"></div>
+        </div>
+        <div class="card">
+          <h3><span>Đọc tệp bộ nhớ</span></h3>
+          <div class="row">
+            <select id="aa-file-sel" style="flex:1" onchange="readAssistantFile(this.value)"></select>
+            <button class="btn sm" onclick="readAssistantFile(document.getElementById('aa-file-sel').value)">Tải</button>
+          </div>
+          <pre id="aa-file-view" class="viewer">Chọn tệp để xem nội dung...</pre>
+        </div>
+      </section>
+
+      <!-- ACCOUNT -->
+      <section id="view-account" class="view">
+        <div class="card">
+          <h3><span>Phiên truy cập Web Viewer</span><span class="pill ok">Đã bảo vệ PIN</span></h3>
+          <p class="muted" style="font-size:13px;margin:0 0 12px">Bạn đang truy cập <strong>Antigravity Chat Hub</strong> qua kết nối nội bộ Tailscale. Đổi PIN hoặc thu hồi khóa ngay trong app máy tính (Bảng công cụ → Web Viewer).</p>
+          <div class="row">
+            <a id="acc-zca-link" class="btn primary" href="https://windows11pro.tail030e1.ts.net:8788/" target="_blank" rel="noopener">Mở ZCA-JS Viewer (:8788)</a>
+            <button class="btn danger" onclick="doLogout()">Đăng xuất</button>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+</div>
+
+<!-- Mobile Bottom Nav -->
+<nav id="bnav" class="bottom-nav">
+  <button class="bnav-btn active" data-tab="overview" onclick="switchTab('overview')">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>
+    <span>Tổng quan</span>
+  </button>
+  <button class="bnav-btn" data-tab="crm" onclick="switchTab('crm')">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/></svg>
+    <span>CRM</span>
+  </button>
+  <button class="bnav-btn" data-tab="templates" onclick="switchTab('templates')">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+    <span>Tin mẫu</span>
+  </button>
+  <button class="bnav-btn" data-tab="memory" onclick="switchTab('memory')">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
+    <span>Bộ nhớ AI</span>
+  </button>
+  <button class="bnav-btn" data-tab="account" onclick="switchTab('account')">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 20c0-4 3.6-7 8-7s8 3 8 7"/></svg>
+    <span>Tài khoản</span>
+  </button>
+</nav>
+
+<!-- CRM Modal -->
+<div id="crm-modal" class="modal-bg" onclick="if(event.target===this) closeCrmModal()">
+  <div class="modal">
+    <h3 id="cm-title" style="margin:0 0 8px">Thêm khách hàng CRM</h3>
+    <label class="fld">Tên khách hàng</label>
+    <input id="cm-name" type="text" placeholder="Nguyễn Văn A" />
+    <label class="fld">Số điện thoại</label>
+    <input id="cm-phone" type="tel" placeholder="09xxxxxxxx" />
+    <div class="grid-2">
+      <div>
+        <label class="fld">Trạng thái</label>
+        <select id="cm-status">
+          <option value="new">Mới</option>
+          <option value="hot">Nóng</option>
+          <option value="pending">Đang chăm</option>
+          <option value="done">Hoàn tất</option>
+        </select>
+      </div>
+      <div>
+        <label class="fld">Profile</label>
+        <select id="cm-profile"></select>
+      </div>
+    </div>
+    <label class="fld">Tags (cách nhau dấu phẩy)</label>
+    <input id="cm-tags" type="text" placeholder="VIP, sân golf, báo giá" />
+    <label class="fld">Ghi chú nội bộ</label>
+    <textarea id="cm-note" placeholder="Nội dung cần nhớ..."></textarea>
+    <div class="row" style="margin-top:12px;justify-content:flex-end">
+      <button class="btn" onclick="closeCrmModal()">Hủy</button>
+      <button class="btn primary" onclick="saveCrmContact()">Lưu</button>
+    </div>
+  </div>
+</div>
+
+<div id="toast" class="toast"></div>
+
+<script>
+const state = { profiles: [], crmStatus: 'all', editingCrmId: null, crmTimer: null };
+
+function esc(s) {
+  return String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+function toast(msg) {
+  const el = document.getElementById('toast');
+  el.textContent = msg; el.classList.add('show');
+  clearTimeout(el._t); el._t = setTimeout(() => el.classList.remove('show'), 2600);
+}
+function switchTab(id) {
+  document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+  document.querySelectorAll('.nav-btn, .bnav-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === id));
+  document.getElementById('view-' + id)?.classList.add('active');
+}
+async function api(url, opts = {}) {
+  const res = await fetch(url, { headers: { 'Content-Type': 'application/json' }, ...opts });
+  const data = await res.json().catch(() => ({ ok: false, error: res.statusText }));
+  if (res.status === 401 && !url.startsWith('/api/auth/')) {
+    showLogin();
+    throw new Error('Phiên đã hết hạn.');
+  }
+  if (!res.ok) throw new Error(data.error || ('HTTP ' + res.status));
+  return data;
+}
+function showLogin() {
+  document.getElementById('login-screen').style.display = 'flex';
+  document.getElementById('app').classList.remove('open');
+  document.getElementById('bnav').style.display = 'none';
+}
+function showApp() {
+  document.getElementById('login-screen').style.display = 'none';
+  document.getElementById('app').classList.add('open');
+  document.getElementById('bnav').style.display = '';
+}
+async function boot() {
+  try {
+    const s = await api('/api/auth/status');
+    if (s.zcaViewerUrl) {
+      document.getElementById('hdr-zca-link').href = s.zcaViewerUrl;
+      document.getElementById('acc-zca-link').href = s.zcaViewerUrl;
+    }
+    if (s.authenticated) {
+      showApp();
+      await refreshAll();
+    } else {
+      showLogin();
+    }
+  } catch (e) {
+    showLogin();
+  }
+}
+async function doLogin() {
+  const val = document.getElementById('login-pin').value.trim();
+  const errEl = document.getElementById('login-err');
+  errEl.textContent = '';
+  try {
+    await api('/api/auth/login', { method: 'POST', body: JSON.stringify({ pin: val }) });
+    document.getElementById('login-pin').value = '';
+    showApp();
+    await refreshAll();
+  } catch (e) {
+    errEl.textContent = e.message;
+  }
+}
+async function doLogout() {
+  await api('/api/auth/logout', { method: 'POST' }).catch(() => {});
+  showLogin();
+}
+async function refreshAll() {
+  try {
+    const ov = await api('/api/overview');
+    state.profiles = ov.profiles || [];
+    document.getElementById('hdr-ws').textContent = `${ov.currentWorkspace?.name || 'Default'} · ${ov.stats.profiles} profiles`;
+    document.getElementById('ws-badge').textContent = ov.currentWorkspace?.name || 'Default';
+    document.getElementById('st-profiles').textContent = ov.stats.profiles;
+    document.getElementById('st-contacts').textContent = ov.stats.contacts;
+    document.getElementById('st-replies').textContent = ov.stats.quickReplies;
+    document.getElementById('st-campaigns').textContent = ov.stats.campaigns;
+
+    const pEl = document.getElementById('profiles-list');
+    pEl.innerHTML = state.profiles.length ? state.profiles.map(p => `
+      <div class="list-item">
+        <div class="ava">${p.avatar ? `<img src="${esc(p.avatar)}" alt="" />` : esc((p.name||'?').slice(0,2).toUpperCase())}</div>
+        <div class="li-mid">
+          <div class="li-title">${esc(p.name)} ${p.isActive ? '<span class="pill ok">Đang mở</span>' : ''}</div>
+          <div class="li-sub">${esc(p.platform.toUpperCase())}${p.hasProxy ? ' · Proxy' : ''}</div>
+        </div>
+      </div>`).join('') : '<div class="empty">Chưa có profile nào.</div>';
+
+    const rcEl = document.getElementById('recent-chats');
+    rcEl.innerHTML = (ov.recentChats || []).length ? ov.recentChats.map(n => `
+      <div class="list-item"><div class="li-mid"><div class="li-title">${esc(n)}</div></div></div>`).join('')
+      : '<div class="empty">Chưa có danh sách hội thoại gần đây.</div>';
+
+    const badge = document.getElementById('aa-badge');
+    badge.textContent = ov.assistant?.connected ? 'Đã kết nối' : 'Chưa kết nối';
+    badge.className = 'pill ' + (ov.assistant?.connected ? 'ok' : 'warn');
+
+    await Promise.all([loadCrm(), loadTemplates(), loadAssistantFiles()]);
+  } catch (e) {
+    toast(e.message);
+  }
+}
+
+function setCrmStatus(s, el) {
+  state.crmStatus = s;
+  document.querySelectorAll('#crm-chips .chip').forEach(c => c.classList.remove('active'));
+  if (el) el.classList.add('active');
+  loadCrm();
+}
+function debouncedLoadCrm() {
+  clearTimeout(state.crmTimer);
+  state.crmTimer = setTimeout(loadCrm, 200);
+}
+async function loadCrm() {
+  const q = document.getElementById('crm-search').value.trim();
+  const data = await api(`/api/crm?status=${encodeURIComponent(state.crmStatus)}&q=${encodeURIComponent(q)}`);
+  document.getElementById('crm-count').textContent = data.total;
+  const el = document.getElementById('crm-list');
+  if (!data.items.length) { el.innerHTML = '<div class="empty">Không có khách hàng CRM nào khớp.</div>'; return; }
+  el.innerHTML = data.items.map(c => `
+    <div class="list-item" style="cursor:pointer" onclick='openCrmModal(${JSON.stringify(c).replace(/'/g,"&#39;")})'>
+      <div class="ava" style="background:#0ea5e9">${esc((c.name||'?').slice(0,2).toUpperCase())}</div>
+      <div class="li-mid">
+        <div class="li-title">${esc(c.name)} <span class="pill ${c.status==='hot'?'err':c.status==='done'?'ok':'blue'}">${esc(c.status)}</span></div>
+        <div class="li-sub">${esc([c.phone, c.profileName, (c.tags||[]).join(', ')].filter(Boolean).join(' · ') || 'Chạm để sửa')}</div>
+      </div>
+    </div>`).join('');
+}
+function openCrmModal(contact) {
+  state.editingCrmId = contact ? contact.id : null;
+  document.getElementById('cm-title').textContent = contact ? 'Sửa khách hàng CRM' : 'Thêm khách hàng CRM';
+  document.getElementById('cm-name').value = contact?.name || '';
+  document.getElementById('cm-phone').value = contact?.phone || '';
+  document.getElementById('cm-status').value = contact?.status || 'new';
+  document.getElementById('cm-tags').value = Array.isArray(contact?.tags) ? contact.tags.join(', ') : '';
+  document.getElementById('cm-note').value = contact?.note || '';
+  const sel = document.getElementById('cm-profile');
+  sel.innerHTML = state.profiles.map(p => `<option value="${esc(p.id)}">${esc(p.name)} (${esc(p.platform)})</option>`).join('');
+  if (contact?.profileId) sel.value = contact.profileId;
+  document.getElementById('crm-modal').classList.add('open');
+}
+function closeCrmModal() { document.getElementById('crm-modal').classList.remove('open'); }
+async function saveCrmContact() {
+  const payload = {
+    name: document.getElementById('cm-name').value.trim(),
+    phone: document.getElementById('cm-phone').value.trim(),
+    status: document.getElementById('cm-status').value,
+    profileId: document.getElementById('cm-profile').value,
+    tags: document.getElementById('cm-tags').value.split(',').map(s => s.trim()).filter(Boolean),
+    note: document.getElementById('cm-note').value.trim(),
+  };
+  try {
+    if (state.editingCrmId) {
+      await api(`/api/crm/${encodeURIComponent(state.editingCrmId)}`, { method: 'PUT', body: JSON.stringify(payload) });
+      toast('Đã cập nhật khách hàng CRM!');
+    } else {
+      await api('/api/crm', { method: 'POST', body: JSON.stringify(payload) });
+      toast('Đã thêm khách hàng CRM mới!');
+    }
+    closeCrmModal();
+    await loadCrm();
+  } catch (e) { toast(e.message); }
+}
+
+async function loadTemplates() {
+  const [rp, cp] = await Promise.all([api('/api/quick-replies'), api('/api/campaigns')]);
+  const rEl = document.getElementById('replies-list');
+  rEl.innerHTML = rp.items.length ? rp.items.map(r => `
+    <div class="list-item" style="cursor:pointer" onclick="navigator.clipboard?.writeText(${JSON.stringify(r.message).replace(/"/g,'&quot;')});toast('Đã copy tin mẫu ${esc(r.shortcut)}')">
+      <span class="pill blue">${esc(r.shortcut)}</span>
+      <div class="li-mid"><div class="li-sub" style="color:var(--text);white-space:normal">${esc(r.message)}</div></div>
+    </div>`).join('') : '<div class="empty">Chưa có tin mẫu nào.</div>';
+
+  const cEl = document.getElementById('campaigns-list');
+  cEl.innerHTML = cp.items.length ? cp.items.map(c => `
+    <div class="list-item">
+      <div class="li-mid">
+        <div class="li-title">${esc(c.name)} <span class="pill">${esc(c.status)}</span></div>
+        <div class="li-sub">Gửi: ${c.sent} · Lỗi: ${c.failed} · Hỗ trợ: ${c.assisted}</div>
+      </div>
+    </div>`).join('') : '<div class="empty">Chưa có chiến dịch nào.</div>';
+}
+
+async function loadAssistantFiles() {
+  try {
+    const res = await api('/api/assistant/files');
+    const sel = document.getElementById('aa-file-sel');
+    sel.innerHTML = (res.files || []).map(f => `<option value="${esc(f.relPath)}">${esc(f.relPath)}</option>`).join('');
+    if (res.files?.length) await readAssistantFile(res.files[0].relPath);
+  } catch (e) {
+    document.getElementById('aa-file-view').textContent = e.message;
+  }
+}
+async function readAssistantFile(relPath) {
+  if (!relPath) return;
+  try {
+    const res = await api(`/api/assistant/file?path=${encodeURIComponent(relPath)}`);
+    document.getElementById('aa-file-sel').value = res.relPath;
+    document.getElementById('aa-file-view').textContent = res.content;
+  } catch (e) { toast(e.message); }
+}
+async function searchAssistant() {
+  const q = document.getElementById('aa-search-input').value.trim();
+  if (!q) return;
+  try {
+    const res = await api(`/api/assistant/search?q=${encodeURIComponent(q)}`);
+    const wrap = document.getElementById('aa-search-results');
+    if (!res.hits.length) { wrap.innerHTML = '<div class="empty">Không tìm thấy kết quả.</div>'; return; }
+    wrap.innerHTML = res.hits.map(h => `
+      <button class="hit-btn" onclick="readAssistantFile(${JSON.stringify(h.relPath).replace(/"/g,'&quot;')})">
+        <strong>${esc(h.title)}</strong>
+        <small>[${esc(h.category)}] ${esc(h.relPath)}</small>
+        <p>${esc(h.snippet)}</p>
+      </button>`).join('');
+  } catch (e) { toast(e.message); }
+}
+async function addTaskNote() {
+  const text = document.getElementById('aa-task-input').value.trim();
+  if (!text) return toast('Nhập nội dung cần lưu.');
+  try {
+    const r = await api('/api/assistant/task', { method: 'POST', body: JSON.stringify({ text }) });
+    document.getElementById('aa-task-input').value = '';
+    toast(`Đã lưu ${r.taskId} vào memory/tasks.md`);
+    await readAssistantFile('memory/tasks.md');
+  } catch (e) { toast(e.message); }
+}
+async function addHandoffNote() {
+  const note = document.getElementById('aa-task-input').value.trim();
+  if (!note) return toast('Nhập nội dung bàn giao.');
+  try {
+    const r = await api('/api/assistant/handoff', { method: 'POST', body: JSON.stringify({ note }) });
+    document.getElementById('aa-task-input').value = '';
+    toast(`Đã tạo ${r.relPath}`);
+    await loadAssistantFiles();
+  } catch (e) { toast(e.message); }
+}
+async function exportCrmToMemory() {
+  try {
+    const r = await api('/api/assistant/export-crm', { method: 'POST' });
+    toast(`Đã xuất ${r.contactCount} liên hệ CRM → ${r.relPath}`);
+    await loadAssistantFiles();
+  } catch (e) { toast(e.message); }
+}
+
+boot();
+</script>
+</body>
+</html>

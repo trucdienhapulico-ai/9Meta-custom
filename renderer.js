@@ -18,6 +18,8 @@ const overlayIds = [
   'campaign-overlay',
   'ai-overlay',
   'mcp-overlay',
+  'assistant-overlay',
+  'web-viewer-overlay',
   'quick-replies-overlay',
   'modal-overlay',
   'update-overlay',
@@ -170,6 +172,10 @@ const TOOL_ACTION_HANDLERS = {
       chatSnapshot: currentChatSnapshot,
       contacts: workspaceData.crmContacts || [],
     });
+  },
+  'web-viewer': () => {
+    openOverlay('web-viewer-overlay');
+    webViewerPanel.open();
   },
   ai: () => { fillAISettings(); openOverlay('ai-overlay'); },
   'quick-replies': () => { renderQuickReplies(); openOverlay('quick-replies-overlay'); },
@@ -925,6 +931,14 @@ document.addEventListener('keydown', (e) => {
 ipcRenderer.on('downloads-list', (_, list) => { downloads = list || []; renderDownloads(); });
 ipcRenderer.on('download-updated', (_, item) => { downloads = downloads.filter((entry) => entry.id !== item.id).concat(item); renderDownloads(); renderDashboard(); });
 ipcRenderer.on('update-state', (_, state) => { updateState = state; renderUpdate(); if (state.status === 'available' || state.status === 'downloaded') openOverlay('update-overlay'); });
+ipcRenderer.on('workspace-state-updated', (_, nextState) => {
+  if (!nextState || !nextState.data) return;
+  workspaceState = nextState;
+  workspaceData = normalizeWorkspaceData(nextState.data);
+  if (document.getElementById('crm-overlay')?.style.display === 'flex') renderCRMCurrentChat();
+  if (document.getElementById('dashboard-overlay')?.style.display === 'flex') renderDashboard();
+});
+
 ipcRenderer.on('lock-state', (_, state) => {
   hasLockPassword = !!state.hasPassword;
   document.getElementById('btn-shield').classList.toggle('active', !!state.zadarkShield);

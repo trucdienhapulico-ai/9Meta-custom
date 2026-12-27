@@ -1,7 +1,7 @@
 {
-  "name": "9meta-custom",
-  "version": "1.9.0-custom.1",
-  "description": "9Meta Custom - Quản lý đa tài khoản chat kết nối kho bộ nhớ AntigravityAssistant (fork từ 9Meta v1.9.0)",
+  "name": "antigravity-chat-hub",
+  "version": "2.0.0",
+  "description": "Antigravity Chat Hub - Quản lý đa tài khoản chat kèm Web Viewer (Tailscale) và bộ nhớ AntigravityAssistant (fork từ 9Meta v1.9.0)",
   "main": "main.js",
   "scripts": {
     "test": "node --test test/*.test.js",
@@ -11,8 +11,8 @@
     "build:portable": "electron-builder --win portable --x64"
   },
   "build": {
-    "appId": "com.trucdien.9meta.custom",
-    "productName": "9Meta Custom",
+    "appId": "com.trucdien.antigravity.chat",
+    "productName": "Antigravity Chat Hub",
     "directories": {
       "output": "dist"
     },
@@ -52,15 +52,16 @@
       "oneClick": false,
       "perMachine": false,
       "allowToChangeInstallationDirectory": true,
-      "shortcutName": "9Meta Custom",
-      "artifactName": "9Meta-Custom-Setup-${version}.${ext}"
+      "shortcutName": "Antigravity Chat Hub",
+      "artifactName": "Antigravity-Chat-Hub-Setup-${version}.${ext}"
     },
     "portable": {
-      "artifactName": "9Meta-Custom-Portable-${version}.${ext}"
+      "artifactName": "Antigravity-Chat-Hub-Portable-${version}.${ext}"
     },
     "files": [
       "main.js",
       "assistant/**/*",
+      "web/**/*",
       "mcp/**/*",
       "preload.js",
       "renderer.js",

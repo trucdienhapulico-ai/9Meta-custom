@@ -22,13 +22,14 @@ const {
 } = require('electron');
 const { autoUpdater } = require('electron-updater');
 const assistantStore = require('./assistant/store');
+const { createWebViewer, generatePin, generateToken } = require('./web/server');
 const path = require('path');
 const fs = require('fs');
 const crypto = require('crypto');
 
 const ZALO_URL = 'https://chat.zalo.me';
-const APP_NAME = '9Meta Custom';
-const APP_ID = 'com.trucdien.9meta.custom';
+const APP_NAME = 'Antigravity Chat Hub';
+const APP_ID = 'com.trucdien.antigravity.chat';
 const DISABLE_AUTO_UPDATE = true;
 const SIDEBAR_WIDTH = 72;
 const USER_AGENT = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36';
@@ -57,6 +58,12 @@ const DEFAULT_SETTINGS = {
   quickReplies: [],
   assistantHome: '',
   assistantRuntimeDir: '',
+  webViewerEnabled: true,
+  webViewerPort: 8789,
+  webViewerPin: '',
+  webViewerToken: '',
+  webViewerTailscaleUrl: 'https://windows11pro.tail030e1.ts.net:8789/',
+  zcaViewerUrl: 'https://windows11pro.tail030e1.ts.net:8788/',
 };
 
 function loadSettings() {
@@ -133,6 +140,81 @@ function broadcastQuickReplies(replies) {
 let mainWindow = null;
 let tray = null;
 let settings = loadSettings();
+if (!settings.webViewerPin) { settings.webViewerPin = generatePin(); saveSettings(settings); }
+if (!settings.webViewerToken) { settings.webViewerToken = generateToken(); saveSettings(settings); }
+
+const webViewer = createWebViewer({
+  appName: APP_NAME,
+  version: app.getVersion ? app.getVersion() : '2.0.0',
+  getConfig: () => ({
+    port: Number(settings.webViewerPort || 8789),
+    pin: settings.webViewerPin,
+    token: settings.webViewerToken,
+  }),
+  getZcaViewerUrl: () => settings.zcaViewerUrl || 'https://windows11pro.tail030e1.ts.net:8788/',
+  assistantStore,
+  getSnapshot: () => {
+    const ws = getWorkspaceState();
+    const currentWorkspace = ws.workspaces.find(w => w.id === ws.currentId) || { id: ws.currentId, name: 'Default' };
+    return {
+      locked: appLocked,
+      currentWorkspace,
+      workspaces: ws.workspaces,
+      activeProfileId,
+      data: ws.data,
+      assistantOverride: {
+        assistantHome: settings.assistantHome || '',
+        runtimeDir: settings.assistantRuntimeDir || '',
+      },
+    };
+  },
+  upsertContact: (id, payload) => {
+    const ws = getWorkspaceState();
+    const list = Array.isArray(ws.data.crmContacts) ? ws.data.crmContacts : [];
+    const tags = Array.isArray(payload.tags)
+      ? payload.tags.map(t => String(t || '').trim()).filter(Boolean)
+      : String(payload.tags || '').split(',').map(t => t.trim()).filter(Boolean);
+    const now = Date.now();
+    let saved;
+    if (id) {
+      const idx = list.findIndex(c => String(c.id) === String(id));
+      if (idx === -1) {
+        const err = new Error('Không tìm thấy liên hệ CRM.');
+        err.statusCode = 404;
+        throw err;
+      }
+      saved = {
+        ...list[idx],
+        name: String(payload.name || '').trim(),
+        phone: String(payload.phone ?? list[idx].phone ?? '').trim(),
+        status: String(payload.status || list[idx].status || 'new').trim(),
+        profileId: String(payload.profileId || list[idx].profileId || ''),
+        tags,
+        note: String(payload.note ?? list[idx].note ?? '').trim(),
+        updatedAt: now,
+      };
+      list[idx] = saved;
+    } else {
+      const defaultProfileId = payload.profileId || activeProfileId || ws.data.profiles?.[0]?.id || '';
+      saved = {
+        id: `crm_${now}_${crypto.randomBytes(3).toString('hex')}`,
+        profileId: String(defaultProfileId),
+        name: String(payload.name || '').trim(),
+        phone: String(payload.phone || '').trim(),
+        status: String(payload.status || 'new').trim(),
+        tags,
+        note: String(payload.note || '').trim(),
+        createdAt: now,
+        updatedAt: now,
+      };
+      list.unshift(saved);
+    }
+    ws.data.crmContacts = list;
+    const nextState = persistWorkspaceState(ws.data);
+    sendToRenderer('workspace-state-updated', nextState);
+    return saved;
+  },
+});
 let isQuitting = false;
 let unreadCount = 0;
 let browserViews = {};
@@ -228,7 +310,7 @@ function createTray() {
 function updateTrayMenu() {
   if (!tray) return;
   const contextMenu = Menu.buildFromTemplate([
-    { label: '💬 Mở 9Meta Custom', click: () => { mainWindow.show(); mainWindow.focus(); } },
+    { label: '💬 Mở Antigravity Chat Hub', click: () => { mainWindow.show(); mainWindow.focus(); } },
     { label: '🔒 Khóa ứng dụng', click: lockApp },
     { type: 'separator' },
     { label: '🔄 Tải lại trang', click: () => activeProfileId && browserViews[activeProfileId]?.webContents.reload() },
@@ -265,7 +347,7 @@ function setupAutoUpdater() {
     setUpdateState({
       status: 'idle',
       progress: 0,
-      message: 'Bản fork 9Meta Custom đã tắt auto-update từ server gốc (api.tiodev.io.vn).',
+      message: 'Bản Antigravity Chat Hub đã tắt auto-update từ server gốc (api.tiodev.io.vn).',
     });
     return;
   }
@@ -343,7 +425,7 @@ function setupAutoUpdater() {
 let isManualUpdateCheck = false;
 function checkForUpdates(manual = false) {
   if (DISABLE_AUTO_UPDATE) {
-    const msg = 'Bản fork 9Meta Custom đã tắt auto-update từ server gốc (api.tiodev.io.vn).';
+    const msg = 'Bản Antigravity Chat Hub đã tắt auto-update từ server gốc (api.tiodev.io.vn).';
     setUpdateState({ status: 'idle', progress: 0, message: msg });
     if (manual && mainWindow) {
       dialog.showMessageBox(mainWindow, {
@@ -1053,6 +1135,48 @@ function createWindow() {
     } catch (err) { return { ok: false, message: err.message || String(err) }; }
   });
   ipcMain.on('renderer-ready', () => sendToRenderer('lock-state', { locked: appLocked, hasPassword: !!settings.lockPasswordHash, zadarkShield: settings.zadarkShield }));
+  ipcMain.handle('web-viewer', async (event, action, payload = {}) => {
+    if (!trustedShell(event)) return { error: 'Không được phép truy cập.' };
+    const getStatusPayload = () => {
+      const st = webViewer.status();
+      const port = Number(st.port || settings.webViewerPort || 8789);
+      return {
+        ...st,
+        port,
+        pin: settings.webViewerPin,
+        token: settings.webViewerToken,
+        tailscaleUrl: settings.webViewerTailscaleUrl || `https://windows11pro.tail030e1.ts.net:${port}/`,
+      };
+    };
+    try {
+      switch (action) {
+        case 'status': return getStatusPayload();
+        case 'start': {
+          const port = Math.min(65535, Math.max(1024, Number(payload.port || settings.webViewerPort || 8789)));
+          settings.webViewerPort = port;
+          settings.webViewerEnabled = true;
+          saveSettings(settings);
+          await webViewer.start(port);
+          return getStatusPayload();
+        }
+        case 'stop':
+          settings.webViewerEnabled = false;
+          saveSettings(settings);
+          await webViewer.stop();
+          return getStatusPayload();
+        case 'rotate-auth':
+          settings.webViewerPin = generatePin();
+          settings.webViewerToken = generateToken();
+          saveSettings(settings);
+          webViewer.resetSessions();
+          return getStatusPayload();
+        default:
+          return { error: 'Hành động không hợp lệ.' };
+      }
+    } catch (err) {
+      return { error: err?.message || String(err) };
+    }
+  });
   ipcMain.handle('assistant-memory', async (event, action, payload = {}) => {
     const override = {
       assistantHome: settings.assistantHome || '',
@@ -1123,7 +1247,7 @@ function createWindow() {
   });
 }
 
-function lockApp() { appLocked = true; resetMcp(); if (mainWindow) mainWindow.setBrowserView(null); sendToRenderer('lock-state', { locked: true, hasPassword: !!settings.lockPasswordHash, zadarkShield: settings.zadarkShield }); }
+function lockApp() { appLocked = true; resetMcp(); webViewer.resetSessions(); if (mainWindow) mainWindow.setBrowserView(null); sendToRenderer('lock-state', { locked: true, hasPassword: !!settings.lockPasswordHash, zadarkShield: settings.zadarkShield }); }
 function unlockApp(ok, removed = false) { if (ok) { appLocked = false; sendToRenderer('unlock-result', { ok: true, removed }); if (mainWindow && activeProfileId && browserViews[activeProfileId]) { mainWindow.setBrowserView(browserViews[activeProfileId]); updateBrowserViewBounds(); } } else sendToRenderer('unlock-result', { ok: false, message: 'Sai mật khẩu.' }); }
 
 function updateBadge(count) {
@@ -1146,6 +1270,9 @@ app.whenReady().then(() => {
   createTray();
   registerGlobalShortcuts();
   setupAutoUpdater();
+  if (settings.webViewerEnabled !== false) {
+    webViewer.start(settings.webViewerPort || 8789).catch(err => console.error('[WebViewer] Start failed:', err.message));
+  }
   app.on('second-instance', () => { if (mainWindow) { if (mainWindow.isMinimized()) mainWindow.restore(); mainWindow.show(); mainWindow.focus(); } });
   app.on('activate', () => { if (BrowserWindow.getAllWindows().length === 0) createWindow(); });
 });
@@ -1156,6 +1283,6 @@ app.on('login', (event, webContents, details, authInfo, callback) => {
     if (proxyCredentials[hostPort]) { event.preventDefault(); callback(proxyCredentials[hostPort].username, proxyCredentials[hostPort].password); }
   }
 });
-app.on('before-quit', () => { isQuitting = true; mcp.reset(); if (mainWindow) { settings.windowBounds = mainWindow.getBounds(); saveSettings(settings); } });
+app.on('before-quit', () => { isQuitting = true; mcp.reset(); webViewer.stop().catch(() => {}); if (mainWindow) { settings.windowBounds = mainWindow.getBounds(); saveSettings(settings); } });
 app.on('will-quit', () => globalShortcut.unregisterAll());
 app.on('window-all-closed', () => { if (process.platform !== 'darwin') app.quit(); });

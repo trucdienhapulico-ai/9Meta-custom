@@ -5,8 +5,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description"
-    content="9Meta Custom - Quản lý đa tài khoản chat kết nối kho bộ nhớ AntigravityAssistant (fork từ 9Meta v1.9.0).">
-  <title>9Meta Custom Control Center</title>
+    content="Antigravity Chat Hub - Quản lý đa tài khoản chat kèm Web Viewer (Tailscale) và bộ nhớ AntigravityAssistant.">
+  <title>Antigravity Chat Hub</title>
   <style>
     :root {
       --sidebar: 72px;
@@ -823,6 +823,7 @@
   </style>
   <link rel="stylesheet" href="mcp/panel.css">
   <link rel="stylesheet" href="assistant/panel.css">
+  <link rel="stylesheet" href="web/panel.css">
 </head>
 
 <body class="dark-mode">
@@ -851,11 +852,11 @@
 
   <div id="tools-overlay" aria-hidden="true">
     <div class="tools-scrim" data-tools-close="true"></div>
-    <div class="tools-panel" role="dialog" aria-label="Bảng công cụ 9Meta Custom">
+    <div class="tools-panel" role="dialog" aria-label="Bảng công cụ Antigravity Chat Hub">
       <div class="tools-head">
         <div>
-          <h3 class="tools-title">Bảng công cụ 9Meta Custom</h3>
-          <p class="tools-subtitle">Tài khoản, chăm sóc khách hàng, AI &amp; Bộ nhớ</p>
+          <h3 class="tools-title">Antigravity Chat Hub</h3>
+          <p class="tools-subtitle">Tài khoản, CRM, Web Viewer &amp; Bộ nhớ AI</p>
         </div>
         <button class="modal-btn cancel" id="tools-close">Đóng</button>
       </div>
@@ -912,6 +913,10 @@
         <button class="tool-tile" id="assistant-launch" data-tool-action="assistant">
           <span class="tool-tile-icon"><svg viewBox="0 0 24 24"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg></span>
           <strong>Bộ nhớ AI</strong><span>AntigravityAssistant</span>
+        </button>
+        <button class="tool-tile" id="web-viewer-launch" data-tool-action="web-viewer">
+          <span class="tool-tile-icon"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg></span>
+          <strong>Web Viewer</strong><span>Link Tailscale &amp; PIN</span>
         </button>
       </div>
       <div class="tools-mini-row" aria-label="Tiện ích nhanh">
@@ -1096,6 +1101,35 @@
         </div>
       </div>
     </div>
+  </div>
+
+  <div id="web-viewer-overlay" class="overlay">
+    <section class="panel-box mid" role="dialog" aria-labelledby="wv-title">
+      <div class="panel-head">
+        <div>
+          <h3 class="panel-title" id="wv-title">Web Viewer (Tailscale)</h3>
+          <p class="download-meta" style="margin:2px 0 0;">Xem &amp; chỉnh CRM, tin mẫu, chiến dịch và Bộ nhớ AI từ điện thoại</p>
+        </div>
+        <button class="modal-btn cancel" data-close="web-viewer-overlay">Đóng</button>
+      </div>
+      <div class="row" style="margin-top:8px;">
+        <strong style="font-size:13px;">Trạng thái máy chủ web cục bộ</strong>
+        <span id="wv-badge" class="wv-badge warn">Đang kiểm tra...</span>
+      </div>
+      <div class="wv-box">
+        <div class="wv-kv"><span>Link Tailscale:</span><code id="wv-tailscale-url">—</code><button class="modal-btn cancel" id="wv-copy-link">Copy</button></div>
+        <div class="wv-kv"><span>Link cục bộ:</span><code id="wv-local-url">—</code><button class="modal-btn cancel" id="wv-open-local">Mở</button></div>
+        <div class="wv-kv"><span>Mã PIN 6 số:</span><code id="wv-pin" style="font-size:15px;font-weight:700;">—</code><button class="modal-btn cancel" id="wv-copy-pin">Copy</button></div>
+        <div class="wv-kv"><span>Access Token:</span><code id="wv-token">—</code><button class="modal-btn cancel" id="wv-copy-token">Copy</button></div>
+        <div class="download-meta" style="margin-top:6px;">Phiên web đang đăng nhập: <strong id="wv-sessions">0</strong></div>
+      </div>
+      <div class="wv-row">
+        <label class="download-meta" style="display:flex;align-items:center;gap:6px;">Cổng:<input id="wv-port-input" class="modal-input" type="number" style="width:92px;margin:0;" value="8789"></label>
+        <button class="modal-btn save" id="wv-toggle">Tắt Web Viewer</button>
+        <button class="modal-btn warn" id="wv-rotate">Đổi PIN &amp; Khóa</button>
+      </div>
+      <p id="wv-info" class="download-meta" style="margin-top:10px;" role="status"></p>
+    </section>
   </div>
 
   <div id="assistant-overlay" class="overlay">
@@ -1352,7 +1386,7 @@
         <h3 class="panel-title">Cập nhật ứng dụng</h3><button class="modal-btn cancel"
           data-close="update-overlay">Đóng</button>
       </div>
-      <p id="update-status" class="download-meta">Bản fork 9Meta Custom đã tắt auto-update từ server gốc (api.tiodev.io.vn).</p>
+      <p id="update-status" class="download-meta">Bản Antigravity Chat Hub đã tắt auto-update từ server gốc (api.tiodev.io.vn).</p>
       <div class="progress"><span id="update-progress"></span></div>
       <div style="margin-top:16px;text-align:right;"><button class="modal-btn cancel" id="update-check">Kiểm
           tra</button><button class="modal-btn save" id="update-download" style="display:none;">Tải
@@ -1376,6 +1410,7 @@
   <script src="renderer.js"></script>
   <script src="mcp/panel.js"></script>
   <script src="assistant/panel.js"></script>
+  <script src="web/panel.js"></script>
 </body>
 
 </html>
